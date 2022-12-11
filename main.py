@@ -64,10 +64,10 @@ async def evaluate_data(client, btc_data, signals, state):
                 signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Sell'])
                 return 3
             #Indicator
-            elif macd_df.MACD.iat[-1] < macd_df.SIGNAL.iat[-1] and macd_df.MACD.iat[-2] > macd_df.SIGNAL.iat[-2]:
-                state[0] = 0
-                signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
-                return 4
+            # elif macd_df.MACD.iat[-1] < macd_df.SIGNAL.iat[-1] and macd_df.MACD.iat[-2] > macd_df.SIGNAL.iat[-2]:
+            #     state[0] = 0
+            #     signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+            #     return 4
         return 0
 
     except Exception:
@@ -134,15 +134,16 @@ async def main():
 
 async def trial():
     client = await AsyncClient.create(api_key=testing_key, api_secret=testing_secret, testnet=True)
-    msg = await client.get_open_orders(symbol='BTCUSDT')
-    msg2 = await client.get_my_trades(symbol='BTCUSDT')
-    print(msg2)
+    msg2 = await client.get_my_trades(symbol='BTC')
+    await client.create_test_order(symbol='BTCUSDT', side='SELL', type='MARKET')
+    msg = (await client.get_asset_balance(asset='BTC'))
+    print(msg)
 
 
 
 
 if __name__ == '__main__':
     loop = asyncio.get_event_loop()
-    loop.run_until_complete(main())
+    loop.run_until_complete(trial())
 
 # See PyCharm help at https://www.jetbrains.com/help/pycharm/
