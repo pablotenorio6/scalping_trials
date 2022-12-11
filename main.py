@@ -29,29 +29,23 @@ async def evaluate_data(client, btc_data, signals, state):
         pf = pd.DataFrame(btc_data)
 
         #Indicators
-        macd_df = await tu.get_macd(pd.DataFrame(btc_data))
-
+        macd_df = await tu.get_macd(pf)
+        bollinger_bands = await tu.bollinger_bands(pf)
+        upper_bollinger = bollinger_bands[0]
+        lower_bollinger = bollinger_bands[1]
         # First state
-        # Check if MACD crosses SIGNAL
+        # Check if prize crosses lower bollinger
         # Check if RSI < 50
-        if state[0] == 0 and (macd_df.MACD.iat[-1] > macd_df.SIGNAL.iat[-1]) and (macd_df.MACD.iat[-2] < macd_df.SIGNAL.iat[-2]) and (await tu.get_rsi(await client.get_klines(symbol='BTCUSDT', interval=AsyncClient.KLINE_INTERVAL_1MINUTE))).RSI.iat[-1] < 50:
+        if state[0] == 0 and (float(pf.precio.iat[-1]) < lower_bollinger.iat[-1]) and (await tu.get_rsi(await client.get_klines(symbol='BTCUSDT', interval=AsyncClient.KLINE_INTERVAL_1MINUTE))).RSI.iat[-1] < 50:
             state[0] = 1
             signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Buy'])
             return 1
 
-        #To buy
-        #If MACD crosses signal next period we go back to state 0
-        #Else we buy
-        elif state[0] == 1 and (macd_df.MACD.iat[-1] > macd_df.SIGNAL.iat[-1]):
-            state[0] = 2
-            signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Buy'])
-        elif state[0] == 1 and (macd_df.MACD.iat[-1] < macd_df.SIGNAL.iat[-1]):
-            state[0] = 0
-
         # To sell
-        # Check if SIGNAL crosses MACD
         # Check if actual prize goes down stop-loss (-STOP_LOSS%)
         # Check if actual prize goes above stop-loss (PROFIT%)
+        # Check if SIGNAL crosses MACD
+        # Check if prize goes above uper bollinger
         elif(state[0] == 2):
             #Stop-Loss
             if (float(pf.precio.iat[-1]) - float(signals[-1][1])>PROFIT*float(signals[-1][1])):
@@ -63,11 +57,16 @@ async def evaluate_data(client, btc_data, signals, state):
                 state[0] = 0
                 signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Sell'])
                 return 3
-            #Indicator
-            # elif macd_df.MACD.iat[-1] < macd_df.SIGNAL.iat[-1] and macd_df.MACD.iat[-2] > macd_df.SIGNAL.iat[-2]:
-            #     state[0] = 0
-            #     signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
-            #     return 4
+            #Indicator MACD
+            elif macd_df.MACD.iat[-1] < macd_df.SIGNAL.iat[-1] and macd_df.MACD.iat[-2] > macd_df.SIGNAL.iat[-2]:
+                state[0] = 0
+                signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+                return 4
+            #Indicator Bollinger
+            elif float(pf.precio.iat[-1]) > lower_bollinger.iat[-1]:
+                state[0] = 0
+                signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+                return 5
         return 0
 
     except Exception:
@@ -111,7 +110,7 @@ async def main():
                     buy_orders.append(await client.order_market_buy(
                         symbol='BTCUSDT',
                         quantity=trading_volume))
-                elif status == 2 or status == 3 or status == 4:
+                elif status == 2 or status == 3 or status == 4 or status == 5:
                     sell_orders.append(await client.order_market_sell(
                         symbol='BTCUSDT',
                         quantity=trading_volume))
@@ -134,10 +133,16 @@ async def main():
 
 async def trial():
     client = await AsyncClient.create(api_key=testing_key, api_secret=testing_secret, testnet=True)
-    msg2 = await client.get_my_trades(symbol='BTC')
-    await client.create_test_order(symbol='BTCUSDT', side='SELL', type='MARKET')
-    msg = (await client.get_asset_balance(asset='BTC'))
-    print(msg)
+    while True:
+        price = await client.get_order_book(symbol="BTCUSDT", limit=10)
+        real_price = await tu.get_average_price(price, trading_volume)
+
+        # Because the book changes are slower than our program, we wait till there is a change to insert new data
+        if real_price != float(await pg.get_last_price()):
+            # Save new data in local database
+            await pg.save_data({'price': real_price, 'symbol': "BTCUSDT"})
+            await tu.plot_data(await pg.last_values())
+            time.sleep(0.2)
 
 
 

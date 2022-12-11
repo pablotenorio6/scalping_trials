@@ -1,0 +1,48 @@
+async def evaluate_data(client, btc_data, signals, state):
+    try:
+        #Triying to eliminate false indicators (Just 1 period)
+        pf = pd.DataFrame(btc_data)
+
+        #Indicators
+        macd_df = await tu.get_macd(pf)
+        bollinger_bands = await tu.bollinger_bands(pf)
+        upper_bollinger = bollinger_bands[0]
+        lower_bollinger = bollinger_bands[1]
+        # First state
+        # Check if prize crosses lower bollinger
+        # Check if RSI < 50
+        if state[0] == 0 and (float(pf.precio.iat[-1]) < lower_bollinger.iat[-1]) and (await tu.get_rsi(await client.get_klines(symbol='BTCUSDT', interval=AsyncClient.KLINE_INTERVAL_1MINUTE))).RSI.iat[-1] < 50:
+            state[0] = 1
+            signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Buy'])
+            return 1
+
+        # To sell
+        # Check if actual prize goes down stop-loss (-STOP_LOSS%)
+        # Check if actual prize goes above stop-loss (PROFIT%)
+        # Check if SIGNAL crosses MACD
+        # Check if prize goes above uper bollinger
+        elif(state[0] == 2):
+            #Stop-Loss
+            if (float(pf.precio.iat[-1]) - float(signals[-1][1])>PROFIT*float(signals[-1][1])):
+                state[0] = 0
+                signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Sell'])
+                return 2
+            #Take-Profit
+            if (float(signals[-1][1])-float(pf.precio.iat[-1])>STOP_LOSS*float(signals[-1][1])):
+                state[0] = 0
+                signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Sell'])
+                return 3
+            #Indicator MACD
+            elif macd_df.MACD.iat[-1] < macd_df.SIGNAL.iat[-1] and macd_df.MACD.iat[-2] > macd_df.SIGNAL.iat[-2]:
+                state[0] = 0
+                signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+                return 4
+            #Indicator Bollinger
+            elif float(pf.precio.iat[-1]) > lower_bollinger.iat[-1]:
+                state[0] = 0
+                signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+                return 5
+        return 0
+
+    except Exception:
+        raise

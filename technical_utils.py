@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 import pandas as pd
 from datetime import datetime
+import numpy as np
 
 
 #Get RSI Indicator from candle data
@@ -36,6 +37,16 @@ async def get_macd(pf):
         macd_df['SIGNAL'] = macd_df['MACD'].rolling(9).mean() if macd_df['MACD'].size > 9 else macd_df['MACD']
         return macd_df
 
+    except Exception:
+        raise
+
+#Return upper and lower bollinger bands based on sma-20
+async def bollinger_bands(pf):
+    try:
+        sma = pf.precio.rolling(20).mean()
+        upperband = sma + np.std(pd.to_numeric(pf.precio))*2
+        lowerband = sma - np.std(pd.to_numeric(pf.precio))*2
+        return[upperband, lowerband]
     except Exception:
         raise
 
@@ -79,7 +90,7 @@ async def resume_trade(buy, sell, volume, status, signals):
     try:
         buy_time = datetime.fromtimestamp(buy['transactTime']/1000)
         sell_time = datetime.fromtimestamp(sell['transactTime']/1000)
-        proccess = 'Take-Profit' if status == 2 else 'Stop-Loss' if status == 3 else 'Indicator'
+        proccess = 'Take-Profit' if status == 2 else 'Stop-Loss' if status == 3 else 'MACD' if status == 4 else 'Bollinger'
         buy_price = sum([float(i['price'])*float(i['qty']) for i in buy['fills']])/volume
         sell_price = sum([float(i['price'])*float(i['qty']) for i in sell['fills']])/volume
         buy_signal = signals[-2][1] if len(signals) > 1 else 0
@@ -97,13 +108,17 @@ async def plot_data(btc_data):
         pf['10dayEWM'] = pf.precio.ewm(span=10).mean()
         pf['20dayEWM'] = pf.precio.ewm(span=20).mean()
         pf['50daySMA'] = pf.precio.rolling(50).mean()
+        pf['B_UP'] = (await bollinger_bands(pf))[0]
+        pf['B_DOWN'] = (await bollinger_bands(pf))[1]
         plt.plot(pd.to_numeric(pf['precio']), label='Precio')
-        plt.plot(pd.to_numeric(pf['10dayEWM']), label='10-day EWM')
-        plt.plot(pd.to_numeric(pf['20dayEWM']), label='20-day EWM')
+        plt.plot(pd.to_numeric(pf['B_UP'] ), label='Bollinger-Up')
+        plt.plot(pd.to_numeric(pf['B_DOWN']), label='Bollinger-Down')
         plt.plot(pd.to_numeric(pf['50daySMA']), label='50daySMA')
-        plt.ylim(min(pd.to_numeric(pf['precio'])) - 10, max(pd.to_numeric(pf['precio'])) + 10)
+        plt.ylim(min(pd.to_numeric(pf['precio'])) - 20, max(pd.to_numeric(pf['precio'])) + 20)
         plt.legend(loc=2)
-        plt.show()
+        plt.draw()
+        plt.pause(0.0001)
+        plt.clf()
 
     except Exception:
         raise

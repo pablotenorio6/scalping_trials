@@ -1,0 +1,48 @@
+async def evaluate_data_with_macd(btc_data):
+    #Triying to eliminate false indicators (Just 1 period)
+    pf = pd.DataFrame(btc_data)
+    last_hour_data = pd.DataFrame(pg.get_last_hour())
+    #Indicators
+    simple_ma = last_hour_data.precio.rolling(20).mean() if last_hour_data.precio.size > 20 else pd.to_numeric(last_hour_data.precio)
+    f_ema = pf.precio.ewm(span=13).mean()
+    s_ema = pf.precio.ewm(span=21).mean()
+    macd = f_ema - s_ema
+    signal = macd.rolling(9).mean() if macd.size > 9 else macd
+    STOP_LOSS = 0.0003
+    PROFIT = 0.0005
+    # First state
+    # Check if MACD crosses SIGNAL
+    # First without SMA
+    if state[0] == 0 and (macd[macd.size-1] > signal[signal.size-1] and macd[macd.size-2] < signal[signal.size-2]):
+        state[0] = 1
+        signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Buy'])
+        return 1
+    #To buy
+    #If MACD crosses signal next period we go back to state 0
+    #Else we buy
+    if state[0] == 1 and (macd[macd.size-1] > signal[signal.size-1]):
+        state[0] = 2
+        signals.append([pf.fecha[pf.size / 2 - 1], pf.precio[pf.size / 2 - 1], 'Buy'])
+    elif state[0] == 1 and (macd[macd.size-1] < signal[signal.size-1]):
+        state[0] = 0
+    # To sell
+    # Check if SIGNAL crosses MACD
+    # Check if actual prize goes down stop-loss (-STOP_LOSS%)
+    # Check if actual prize goes above stop-loss (PROFIT%)
+    elif(state[0] == 2):
+        #Stop-Loss
+        if (float(pf.precio[pf.size/2-1]) - float(signals[-1][1])>PROFIT*float(signals[-1][1])):
+            state[0] = 0
+            signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+            return 2
+        #Take-Profit
+        if (float(signals[-1][1])-float(pf.precio[pf.size/2-1])>STOP_LOSS*float(signals[-1][1])):
+            state[0] = 0
+            signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+            return 3
+        #Indicator
+        #elif macd[macd.size-1] < signal[signal.size-1] and macd[macd.size-2] > signal[signal.size-2]:
+            #state[0] = 0
+            #signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+            #return 4
+    return 0
