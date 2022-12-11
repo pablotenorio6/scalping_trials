@@ -144,6 +144,6 @@ async def trial():
 
 if __name__ == '__main__':
     loop = asyncio.get_event_loop()
-    loop.run_until_complete(trial())
+    loop.run_until_complete(main())
 
 # See PyCharm help at https://www.jetbrains.com/help/pycharm/
