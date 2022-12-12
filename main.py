@@ -34,7 +34,7 @@ async def evaluate_data(client, btc_data, signals, state):
         upper_bollinger, lower_bollinger = bollinger_bands[0], bollinger_bands[1]
         total_ribbon = await tu.sma_ribbon(pf)
         sma_5, sma_8, sma_13 = total_ribbon[0], total_ribbon[1], total_ribbon[2]
-        
+
         # Triying sma ribbon strategy for entering + bollinger and rsi for exit
         # Adding some volatility condition
         if state[0] == 0 and (float(max(pf.precio))-float(min(pf.precio)) > 15) and (sma_5.iat[-1]>sma_8.iat[-1]>sma_13.iat[-1]) and ((sma_5.iat[-2]>sma_8.iat[-2]>sma_13.iat[-2]) == False):
