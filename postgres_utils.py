@@ -22,7 +22,7 @@ async def save_data(data):
         with psycopg2.connect(**DDBB_INFO) as con:
             with con.cursor(cursor_factory=RealDictCursor) as cur:
                 query = f'''insert into public.binance_data(fecha, precio, symbol)
-                            values('{datetime.now()}', '{data['price']}', '{data['symbol']}')'''
+                            values('{datetime.now(tz=tzspain)}', '{data['price']}', '{data['symbol']}')'''
                 cur.execute(query)
                 return []
     except Exception as e:

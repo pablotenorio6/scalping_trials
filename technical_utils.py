@@ -50,6 +50,14 @@ async def bollinger_bands(pf):
     except Exception:
         raise
 
+async def sma_ribbon(pf):
+    try:
+        sma_5 = pf.precio.rolling(5).mean()
+        sma_8 = pf.precio.rolling(8).mean()
+        sma_13 = pf.precio.rolling(13).mean()
+        return [sma_5, sma_8, sma_13]
+    except Exception:
+        raise
 async def get_ema(pf, span):
     return pf.precio.ewm(span=span).mean()
 
@@ -107,14 +115,18 @@ async def plot_data(btc_data):
         pf = pd.DataFrame(btc_data)
         pf['10dayEWM'] = pf.precio.ewm(span=10).mean()
         pf['20dayEWM'] = pf.precio.ewm(span=20).mean()
-        pf['50daySMA'] = pf.precio.rolling(50).mean()
+        pf['SMA-5'] = pf.precio.rolling(5).mean()
+        pf['SMA-8'] = pf.precio.rolling(8).mean()
+        pf['SMA-13'] = pf.precio.rolling(13).mean()
         pf['B_UP'] = (await bollinger_bands(pf))[0]
         pf['B_DOWN'] = (await bollinger_bands(pf))[1]
         plt.plot(pd.to_numeric(pf['precio']), label='Precio')
         plt.plot(pd.to_numeric(pf['B_UP'] ), label='Bollinger-Up')
         plt.plot(pd.to_numeric(pf['B_DOWN']), label='Bollinger-Down')
-        plt.plot(pd.to_numeric(pf['50daySMA']), label='50daySMA')
-        plt.ylim(min(pd.to_numeric(pf['precio'])) - 20, max(pd.to_numeric(pf['precio'])) + 20)
+        plt.plot(pd.to_numeric(pf['SMA-5']), label='SMA-5')
+        plt.plot(pd.to_numeric(pf['SMA-8']), label='SMA-8')
+        plt.plot(pd.to_numeric(pf['SMA-13']), label='SMA-13')
+        plt.ylim(min(pd.to_numeric(pf['precio'])) , max(pd.to_numeric(pf['precio'])))
         plt.legend(loc=2)
         plt.draw()
         plt.pause(0.0001)

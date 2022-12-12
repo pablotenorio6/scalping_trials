@@ -31,13 +31,14 @@ async def evaluate_data(client, btc_data, signals, state):
         #Indicators
         macd_df = await tu.get_macd(pf)
         bollinger_bands = await tu.bollinger_bands(pf)
-        upper_bollinger = bollinger_bands[0]
-        lower_bollinger = bollinger_bands[1]
-        # First state
-        # Check if prize crosses lower bollinger
-        # Check if RSI < 50
-        if state[0] == 0 and (float(pf.precio.iat[-1]) < lower_bollinger.iat[-1]) and (await tu.get_rsi(await client.get_klines(symbol='BTCUSDT', interval=AsyncClient.KLINE_INTERVAL_1MINUTE))).RSI.iat[-1] < 50:
-            state[0] = 1
+        upper_bollinger, lower_bollinger = bollinger_bands[0], bollinger_bands[1]
+        total_ribbon = await tu.sma_ribbon(pf)
+        sma_5, sma_8, sma_13 = total_ribbon[0], total_ribbon[1], total_ribbon[2]
+        
+        # Triying sma ribbon strategy for entering + bollinger and rsi for exit
+        # Adding some volatility condition
+        if state[0] == 0 and (float(max(pf.precio))-float(min(pf.precio)) > 15) and (sma_5.iat[-1]>sma_8.iat[-1]>sma_13.iat[-1]) and ((sma_5.iat[-2]>sma_8.iat[-2]>sma_13.iat[-2]) == False):
+            state[0] = 2
             signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Buy'])
             return 1
 
@@ -57,13 +58,13 @@ async def evaluate_data(client, btc_data, signals, state):
                 state[0] = 0
                 signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Sell'])
                 return 3
-            #Indicator MACD
-            elif macd_df.MACD.iat[-1] < macd_df.SIGNAL.iat[-1] and macd_df.MACD.iat[-2] > macd_df.SIGNAL.iat[-2]:
+            #Indicator Ribbon
+            elif (sma_5.iat[-1]<sma_8.iat[-1]<sma_13.iat[-1]) and ((sma_5.iat[-2]<sma_8.iat[-2]<sma_13.iat[-2]) == False):
                 state[0] = 0
                 signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
                 return 4
             #Indicator Bollinger
-            elif float(pf.precio.iat[-1]) > lower_bollinger.iat[-1]:
+            elif float(pf.precio.iat[-1]) > upper_bollinger.iat[-1]:
                 state[0] = 0
                 signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
                 return 5
