@@ -59,10 +59,10 @@ async def evaluate_data(client, btc_data, signals, state):
                 signals.append([pf.fecha.iat[-1], pf.precio.iat[-1], 'Sell'])
                 return 3
             #Indicator Ribbon
-            elif (sma_5.iat[-1]<sma_8.iat[-1]<sma_13.iat[-1]) and ((sma_5.iat[-2]<sma_8.iat[-2]<sma_13.iat[-2]) == False):
-                state[0] = 0
-                signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
-                return 4
+            # elif (sma_5.iat[-1]<sma_8.iat[-1]<sma_13.iat[-1]) and ((sma_5.iat[-2]<sma_8.iat[-2]<sma_13.iat[-2]) == False):
+            #     state[0] = 0
+            #     signals.append([pf.fecha[pf.size/2-1], pf.precio[pf.size/2-1], 'Sell'])
+            #     return 4
             #Indicator Bollinger
             elif float(pf.precio.iat[-1]) > upper_bollinger.iat[-1]:
                 state[0] = 0
